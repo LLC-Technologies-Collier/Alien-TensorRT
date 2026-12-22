@@ -18,6 +18,30 @@ my @lib_dirs = (
   '/usr/local/cuda/targets/sbsa-linux/lib',
 );
 
+if ($^O eq 'MSWin32') {
+  my @win_roots = grep { defined && length && -d $_ } (
+    $ENV{TENSORRT_ROOT},
+    'C:/opt/tensorrt',
+    $ENV{CUDA_PATH},
+    'C:/opt/cuda12',
+    'C:/opt/cuda',
+    glob('C:/Program Files/NVIDIA GPU Computing Toolkit/CUDA/v*'),
+  );
+  my (@w_inc, @w_lib);
+  my %seen_i;
+  my %seen_l;
+  for my $r (@win_roots) {
+    my $inc = File::Spec->catdir($r, 'include');
+    push @w_inc, $inc if -d $inc && !$seen_i{lc $inc}++;
+    for my $sub (qw(lib/x64 lib)) {
+      my $lib = File::Spec->catdir($r, $sub);
+      push @w_lib, $lib if -d $lib && !$seen_l{lc $lib}++;
+    }
+  }
+  unshift @inc_dirs, @w_inc;
+  unshift @lib_dirs, @w_lib;
+}
+
 probe sub {
   for my $d (@inc_dirs) {
     return 'system' if -f File::Spec->catfile($d, 'NvInfer.h');
@@ -29,7 +53,19 @@ sys {
   gather sub {
     my ($build) = @_;
     my $inc = join(' ', map { "-I$_" } grep { -d $_ } @inc_dirs);
-    my $lib = join(' ', map { "-L$_" } grep { -d $_ } @lib_dirs) . ' -lnvinfer -lnvonnxparser -lcudart';
+    my @exist_libs = grep { -d $_ } @lib_dirs;
+    my $nvinfer = '-lnvinfer';
+    my $nvonnx  = '-lnvonnxparser';
+    if ($^O eq 'MSWin32') {
+      for my $d (@exist_libs) {
+        if (-f File::Spec->catfile($d, 'nvinfer_10.lib')) {
+          $nvinfer = '-lnvinfer_10';
+          $nvonnx  = '-lnvonnxparser_10' if -f File::Spec->catfile($d, 'nvonnxparser_10.lib');
+          last;
+        }
+      }
+    }
+    my $lib = join(' ', map { "-L$_" } @exist_libs) . " $nvinfer $nvonnx -lcudart";
     $build->runtime_prop->{cflags}  = $inc;
     $build->runtime_prop->{libs}    = $lib;
     $build->runtime_prop->{version} = 'system';
