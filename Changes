@@ -1,6 +1,6 @@
 Revision history for Alien-TensorRT
 
-{{$NEXT}}
+0.013  2026-12-24
     - feat(alienfile): add share download/extract hook for NVIDIA TensorRT archives
     - ci(windows): run windows-ci in cjacgoog/pdl-ml-ci-windows:5.42-pdl-base
     - ci(win32): use cached Strawberry Perl 5.42.3.2 PDL edition
